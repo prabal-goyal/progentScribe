@@ -28,6 +28,7 @@ const DISMISS_LABELS: Record<Question["kind"], string> = {
   strength: "Yes, it's right",
   caution: "I've checked the medicines",
   note: "Noted",
+  patient: "Yes, it's this patient",
   missing: "Skip, leave blank",
 };
 
@@ -43,7 +44,7 @@ function Quotes({ quotes }: { quotes: string[] }) {
 
 export function QuestionCard({ question, actions }: { question: Question; actions: QuestionActions }) {
   const [isReplacing, setIsReplacing] = useState(false);
-  const isSerious = question.kind === "allergy" || question.kind === "caution";
+  const isSerious = ["allergy", "caution", "patient"].includes(question.kind);
   const medicineId = "medicineId" in question ? question.medicineId : null;
   const currentIndex = question.kind === "caution" ? question.currentMedicineIndex : undefined;
   const factRef = question.kind === "verify" && question.target.type === "fact" ? question.target.ref : null;
@@ -66,7 +67,7 @@ export function QuestionCard({ question, actions }: { question: Question; action
             <ChoiceInput
               label="What strength?"
               choices={question.strengths.map((strength) => `${strength} mg`)}
-              placeholder="Other strength"
+              placeholder="e.g. 250 mg"
               onAnswer={(answer) => actions.onAnswer(question.medicineId, "strength", answer)}
             />
           )}
@@ -74,7 +75,7 @@ export function QuestionCard({ question, actions }: { question: Question; action
             <ChoiceInput
               label="How much each time?"
               choices={question.amounts}
-              placeholder="Other amount"
+              placeholder={`e.g. ${question.amounts[0]}`}
               onAnswer={(answer) => actions.onAnswer(question.medicineId, "amount", answer)}
             />
           )}
@@ -82,7 +83,7 @@ export function QuestionCard({ question, actions }: { question: Question; action
             <ChoiceInput
               label={question.isAsNeeded ? "At most how many times a day?" : "How often?"}
               choices={question.isAsNeeded ? DAILY_LIMITS : [...FREQUENCIES, WHEN_NEEDED]}
-              placeholder="Other"
+              placeholder={question.isAsNeeded ? "e.g. 1 time a day" : "e.g. 1-0-1"}
               onAnswer={(answer) => actions.onAnswer(question.medicineId, "frequency", answer)}
             />
           )}
@@ -90,7 +91,7 @@ export function QuestionCard({ question, actions }: { question: Question; action
             <ChoiceInput
               label="For how long?"
               choices={["3 days", "5 days", "7 days"]}
-              placeholder="Other"
+              placeholder="e.g. 2 weeks"
               onAnswer={(answer) => actions.onAnswer(question.medicineId, "duration", answer)}
             />
           )}
@@ -102,7 +103,7 @@ export function QuestionCard({ question, actions }: { question: Question; action
           <ChoiceInput
             label="Misheard? Correct the name. The dose is kept."
             choices={[]}
-            placeholder="Correct name"
+            placeholder="Name and strength"
             onAnswer={(name) => actions.onCorrectName(question.medicineId, name)}
           />
         </div>
@@ -124,7 +125,7 @@ export function QuestionCard({ question, actions }: { question: Question; action
           <ChoiceInput
             label="Which medicine instead? The old dose is cleared."
             choices={[]}
-            placeholder="Medicine name"
+            placeholder="Name and strength"
             onAnswer={(name) => actions.onReplace(medicineId, name)}
           />
         </div>

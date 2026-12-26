@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { useLeaveWarning } from "@/hooks/use-leave-warning";
 import { useRecorder, type Recording } from "@/hooks/use-recorder";
 import { errorMessage, requestTranscript, type Speech } from "@/lib/api-client";
 import { formatDuration, MAX_RECORDING_SECONDS } from "@/lib/recording";
@@ -19,19 +20,23 @@ interface UnsentRecording {
 interface VoiceInputProps {
   hasTranscript: boolean;
   isDisabled: boolean;
+  /** Null when the loaded patient has no made-up conversation. */
+  onUseSample: (() => void) | null;
   onType: () => void;
+  /** The backup for when nothing was recorded. Null once there is a prescription to edit. */
+  onWriteByHand: (() => void) | null;
   onBusyChange: (isBusy: boolean) => void;
   onTranscribed: (speech: Speech, mode: VoiceMode) => void;
 }
 
-export function VoiceInput({ hasTranscript, isDisabled, onType, onBusyChange, onTranscribed }: VoiceInputProps) {
+export function VoiceInput({ hasTranscript, isDisabled, onUseSample, onType, onWriteByHand, onBusyChange, onTranscribed }: VoiceInputProps) {
   const [mode, setMode] = useState<VoiceMode>("visit");
   const [unsent, setUnsent] = useState<UnsentRecording | null>(null);
   const [isSending, setIsSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const recorder = useRecorder();
   const isRecording = recorder.status === "recording" || recorder.status === "paused";
-  const hasUnsavedAudio = isRecording || unsent !== null;
+  useLeaveWarning(isRecording || unsent !== null);
 
   // The doctor can answer questions while speech is processed, so a finished
   // recording must be handed to the newest callback, not the one it started with.
@@ -39,13 +44,6 @@ export function VoiceInput({ hasTranscript, isDisabled, onType, onBusyChange, on
   useEffect(() => {
     latestOnTranscribed.current = onTranscribed;
   }, [onTranscribed]);
-
-  useEffect(() => {
-    if (!hasUnsavedAudio) return;
-    const warn = (event: BeforeUnloadEvent) => event.preventDefault();
-    window.addEventListener("beforeunload", warn);
-    return () => window.removeEventListener("beforeunload", warn);
-  }, [hasUnsavedAudio]);
 
   function handleRecording({ audio, heardSpeech }: Recording, recordedMode: VoiceMode) {
     if (!heardSpeech) {
@@ -132,7 +130,7 @@ export function VoiceInput({ hasTranscript, isDisabled, onType, onBusyChange, on
           {!hasTranscript && (
             <button type="button" className={`${PRIMARY_BUTTON} flex min-h-16 items-center justify-center gap-3 text-xl`} disabled={isDisabled} onClick={() => void begin("visit")}>
               <MicIcon className="size-6" />
-              {recorder.status === "starting" ? "Starting the microphone…" : "Record the visit"}
+              {recorder.status === "starting" ? "Starting the microphone…" : "Start recording"}
             </button>
           )}
           {hasTranscript && (
@@ -151,6 +149,16 @@ export function VoiceInput({ hasTranscript, isDisabled, onType, onBusyChange, on
                 <button type="button" className={TEXT_BUTTON} disabled={isDisabled} onClick={onType}>
                   Type or paste instead
                 </button>
+                {onWriteByHand && (
+                  <button type="button" className={TEXT_BUTTON} disabled={isDisabled} onClick={onWriteByHand}>
+                    Write the prescription by hand
+                  </button>
+                )}
+                {onUseSample && (
+                  <button type="button" className={TEXT_BUTTON} disabled={isDisabled} onClick={onUseSample}>
+                    Use a made-up conversation
+                  </button>
+                )}
               </div>
             </>
           )}
@@ -177,6 +185,11 @@ export function VoiceInput({ hasTranscript, isDisabled, onType, onBusyChange, on
           <button type="button" className={SECONDARY_BUTTON} onClick={() => { setUnsent(null); setError(null); }}>
             Delete recording
           </button>
+          {onWriteByHand && (
+            <button type="button" className={`${SECONDARY_BUTTON} col-span-2`} onClick={onWriteByHand}>
+              Write the prescription by hand
+            </button>
+          )}
         </div>
       )}
     </section>

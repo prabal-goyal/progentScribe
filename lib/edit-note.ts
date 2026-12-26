@@ -2,6 +2,13 @@ import type { VerifyTarget } from "./checks/review";
 import { setFact } from "./facts";
 import type { Evidence, Medicine, MedicineField, Note } from "./note-schema";
 
+/** Where a prescription written by hand starts. */
+export const EMPTY_NOTE: Note = {
+  isConsultation: true, urgentAction: null, patientDetails: [], careGroups: [], symptoms: [], history: [],
+  familyHistory: [], allergies: [], currentMedicines: [], vitals: [], examination: [],
+  testResults: [], diagnoses: [], medicines: [], testsOrdered: [], advice: [], followUp: null,
+};
+
 export type MedicineChanges = Partial<Omit<Medicine, "id">>;
 
 export function enteredByDoctor(value: string): Evidence {
@@ -80,11 +87,19 @@ export function replaceMedicine(note: Note, id: string, text: string): Note {
 
 export type MedicineText = Record<"name" | MedicineField, string>;
 
+const WHEN_NEEDED = /^(?:sos|prn|(?:only )?(?:when|if|as) (?:needed|required))$/i;
+
+/** "SOS" written under "how often" says when to take it, not how many times a day at most. */
+function separateWhenNeeded(text: MedicineText): MedicineText {
+  if (!WHEN_NEEDED.test(text.frequency.trim())) return text;
+  return { ...text, frequency: "", asNeeded: text.asNeeded.trim() || "Only when needed" };
+}
+
 /** Unchanged fields keep their proof. An emptied field becomes "not stated" again. */
 export function editMedicine(note: Note, id: string, text: MedicineText): Note {
   const medicine = note.medicines.find((item) => item.id === id);
   if (!medicine) return note;
-  const { name: typedName, ...fields } = text;
+  const { name: typedName, ...fields } = separateWhenNeeded(text);
   const name = typedName.trim();
   const renamed = name && name !== medicine.name.value ? correctName(note, id, name) : note;
   const changes: MedicineChanges = {};
@@ -95,22 +110,31 @@ export function editMedicine(note: Note, id: string, text: MedicineText): Note {
   return updateMedicine(renamed, id, changes);
 }
 
-export function addMedicine(note: Note, id: string, text: string): Note {
+export function addMedicine(note: Note, id: string, text: MedicineText): Note {
   const blank: Medicine = {
-    id, name: enteredByDoctor(text), nameUncertain: false, strength: null, form: null, amount: null,
+    id, name: enteredByDoctor(""), nameUncertain: false, strength: null, form: null, amount: null,
     frequency: null, duration: null, timing: null, asNeeded: null, instructions: null,
   };
-  return replaceMedicine({ ...note, medicines: [...note.medicines, blank] }, id, text);
+  return editMedicine({ ...note, medicines: [...note.medicines, blank] }, id, text);
 }
 
 export type AddableSection =
-  | "allergies" | "vitals" | "examination" | "diagnoses" | "testsOrdered" | "advice" | "followUp";
+  | "allergies" | "vitals" | "examination" | "diagnoses" | "testsOrdered" | "advice" | "followUp"
+  | "symptoms" | "history" | "currentMedicines" | "testResults" | "urgentAction";
 
 export function addFact(note: Note, section: AddableSection, text: string): Note {
   const entry = enteredByDoctor(text);
   switch (section) {
     case "followUp":
-      return { ...note, followUp: entry };
+    case "urgentAction":
+      return { ...note, [section]: entry };
+    case "symptoms":
+      return { ...note, symptoms: [...note.symptoms, { ...entry, status: "present", duration: null }] };
+    case "currentMedicines":
+      return {
+        ...note,
+        currentMedicines: [...note.currentMedicines, { ...entry, identified: true, details: null, action: "unspecified" }],
+      };
     case "allergies":
       return {
         ...note,

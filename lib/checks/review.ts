@@ -24,7 +24,7 @@ export type Question =
       medicineId: string;
     })
   | (QuestionBase & { kind: "verify"; target: VerifyTarget; value: string })
-  | (QuestionBase & { kind: "note" })
+  | (QuestionBase & { kind: "note" | "patient" })
   | (QuestionBase & {
       kind: "caution";
       /** Set when the doctor may want to stop a medicine the patient already takes. */

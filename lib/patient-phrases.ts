@@ -96,6 +96,7 @@ const RULES: Rule[] = [
   ["every other day|every alternate day|on alternate days|alternate days?", () => ({ en: "every other day", hi: "एक दिन छोड़कर" })],
   [`once (?:every |in the |at )${DAY_PART}`, ([part]) => ({ en: `once ${DAY_PARTS[part].en}`, hi: `${DAY_PARTS[part].hi} 1 बार` })],
   ["(?:once )?nightly", () => DAY_PARTS.night],
+  ["hs", () => DAY_PARTS.bedtime],
   [`(?:every |each |in the |at |daily at )?${DAY_PART}`, ([part]) => DAY_PARTS[part]],
   ["daily|every day", () => ({ en: "every day", hi: "रोज़" })],
   [`${N} minutes (before|after) ${MEAL}`, ([minutes, side, meal]) => ({

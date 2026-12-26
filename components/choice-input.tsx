@@ -41,7 +41,7 @@ export function ChoiceInput({ label, choices, placeholder, onAnswer }: ChoiceInp
             value={other}
             onChange={(event) => setOther(event.target.value)}
             placeholder={placeholder}
-            className="min-h-11 w-36 rounded-l-md border border-stone-400 bg-white px-3 text-sm"
+            className="min-h-11 w-44 rounded-l-md border border-stone-400 bg-white px-3 text-base placeholder:text-stone-500 sm:text-sm"
           />
           <button type="submit" className="min-h-11 rounded-r-md border border-l-0 border-stone-400 bg-stone-100 px-3 text-sm font-medium hover:bg-pen hover:text-white">
             Set

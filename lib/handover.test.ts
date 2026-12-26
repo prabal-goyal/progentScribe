@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { addFact, addMedicine, editMedicine, enteredByDoctor, recordNoAllergies } from "./edit-note";
+import { addFact, addMedicine, editMedicine, EMPTY_NOTE as EMPTY, enteredByDoctor, recordNoAllergies, type MedicineText } from "./edit-note";
 import { removeFact } from "./facts";
+import { DEMO_CLINIC, hasDemoSignature } from "./clinic-details";
 import type { Medicine, Note } from "./note-schema";
 import { patientSheet } from "./patient-sheet";
 import { prescriptionText, type VisitDetails } from "./prescription";
@@ -11,10 +12,8 @@ const VISIT: VisitDetails = {
   patientName: "", patientAge: "", date: "1 Jan 2027",
 };
 
-const EMPTY: Note = {
-  isConsultation: true, urgentAction: null, patientDetails: [], careGroups: [], symptoms: [], history: [],
-  familyHistory: [], allergies: [], currentMedicines: [], vitals: [], examination: [],
-  testResults: [], diagnoses: [], medicines: [], testsOrdered: [], advice: [], followUp: null,
+const BLANK_TEXT: MedicineText = {
+  name: "", strength: "", form: "", amount: "", frequency: "", duration: "", timing: "", asNeeded: "", instructions: "",
 };
 
 function medicine(name: string, details: Partial<Record<keyof Omit<Medicine, "id" | "name" | "nameUncertain">, string>>): Medicine {
@@ -60,6 +59,13 @@ describe("the three outputs", () => {
     expect(prescriptionText(note, VISIT)).toContain("1. Pan 40 (pantoprazole)");
     expect(prescriptionText(note, VISIT)).toMatch(/2\. Paracetamol\n/);
   });
+});
+
+it("signs only for the made-up doctor, never for a real name", () => {
+  expect(hasDemoSignature(DEMO_CLINIC.doctorName)).toBe(true);
+  expect(hasDemoSignature("Dr. Someone Else")).toBe(false);
+  expect(hasDemoSignature("")).toBe(false);
+  expect(DEMO_CLINIC.registrationNumber).toContain("DEMO");
 });
 
 describe("the patient sheet", () => {
@@ -128,9 +134,37 @@ describe("editing the draft", () => {
   });
 
   it("checks an added medicine against an added allergy", () => {
-    const edited = addMedicine(addFact(EMPTY, "allergies", "Penicillin"), "new", "Augmentin 625");
+    const edited = addMedicine(addFact(EMPTY, "allergies", "Penicillin"), "new", { ...BLANK_TEXT, name: "Augmentin 625" });
     expect(edited.medicines[0]).toMatchObject({ name: { value: "Augmentin" }, strength: { value: "625" } });
     expect(reviewNote(edited, "").questions[0].kind).toBe("allergy");
+  });
+
+  it("keeps every detail typed for a new medicine", () => {
+    const typed = { ...BLANK_TEXT, name: "Azithral", strength: "500 mg", frequency: "OD", duration: "3 days" };
+    const edited = addMedicine(EMPTY, "new", typed);
+    expect(edited.medicines[0]).toMatchObject({
+      name: { value: "Azithral" }, strength: { value: "500 mg" }, frequency: { value: "OD" }, duration: { value: "3 days" },
+    });
+    expect(reviewNote(edited, "").questions).toEqual([]);
+  });
+
+  it("has a Hindi sentence for every format shown as an example", () => {
+    const examples = {
+      ...BLANK_TEXT, name: "Paracetamol", strength: "500 mg", amount: "1 tablet", frequency: "1-0-1",
+      timing: "After food", duration: "5 days", asNeeded: "For fever",
+    };
+    expect(patientSheet(addMedicine(addFact(EMPTY, "followUp", "After 5 days"), "new", examples), "hi").untranslated).toEqual([]);
+  });
+
+  it("asks for a daily limit when SOS is typed under how often", () => {
+    const edited = addMedicine(EMPTY, "new", { ...BLANK_TEXT, name: "Dolo 650", frequency: "SOS" });
+    expect(edited.medicines[0]).toMatchObject({ frequency: null, asNeeded: { value: "Only when needed" } });
+    expect(reviewNote(edited, "").questions).toMatchObject([{ kind: "missing", fields: ["frequency"], isAsNeeded: true }]);
+  });
+
+  it("checks an allergy against a medicine typed as already taken", () => {
+    const edited = addFact(addFact(EMPTY, "allergies", "Penicillin"), "currentMedicines", "Augmentin");
+    expect(reviewNote(edited, "").questions[0]).toMatchObject({ kind: "caution", currentMedicineIndex: 0 });
   });
 
   it("records that there are no known allergies", () => {

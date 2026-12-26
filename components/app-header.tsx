@@ -33,7 +33,7 @@ export function AppHeader({ current, available, hasVisit, isBusy, questionCount,
         <a href={isBusy ? undefined : "#home"} className="py-2 text-xl font-bold text-pen">OPD Scribe</a>
         {hasVisit && (
           <>
-            <NewPatientButton isDisabled={isBusy} onConfirm={onNewPatient} />
+            <NewPatientButton key={String(isApproved)} isDisabled={isBusy} isApproved={isApproved} onConfirm={onNewPatient} />
             <nav aria-label="Steps of this visit" className="w-full md:order-first md:mx-auto md:w-auto">
               <ol className="flex justify-between gap-1 md:gap-4">
                 {STEPS.map(({ screen, label }) => {

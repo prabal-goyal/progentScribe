@@ -1,3 +1,4 @@
+import { hasDemoSignature } from "@/lib/clinic-details";
 import type { Note } from "@/lib/note-schema";
 import { buildPrescription, type PrescriptionSection, type VisitDetails } from "@/lib/prescription";
 
@@ -65,8 +66,16 @@ export function PrescriptionPage({ note, visit }: { note: Note; visit: VisitDeta
         </ol>
       </section>
       <Sections sections={plan} />
-      <footer className="flex justify-end break-inside-avoid pt-10">
-        <p className="w-56 border-t border-stone-800 pt-1 text-center">Doctor&apos;s signature</p>
+      <footer className="flex flex-wrap items-end justify-between gap-4 break-inside-avoid pt-6">
+        <p className="max-w-56 text-xs text-stone-600">Demo prescription with made-up details. Not valid for buying medicines.</p>
+        <div className="w-56 text-center">
+          <p aria-hidden className="h-14 -rotate-3 font-signature text-4xl whitespace-nowrap text-pen">
+            {hasDemoSignature(visit.doctorName) && visit.doctorName.replace("Dr. ", "")}
+          </p>
+          <p className="border-t border-stone-800 pt-1">Doctor&apos;s signature</p>
+          {visit.doctorName && <p className="font-semibold">{visit.doctorName}</p>}
+          {visit.registrationNumber && <p>Reg. no. {visit.registrationNumber}</p>}
+        </div>
       </footer>
     </article>
   );

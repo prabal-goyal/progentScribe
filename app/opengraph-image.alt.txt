@@ -1,0 +1,1 @@
+OPD Scribe. The doctor says "Dolo 650, din mein teen baar". The app fills in 3 times a day and asks: how long?

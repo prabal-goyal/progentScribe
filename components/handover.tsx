@@ -1,9 +1,11 @@
 import { useState } from "react";
 import { loadClinicDetails, saveClinicDetails, type ClinicDetails } from "@/lib/clinic-details";
 import type { Note } from "@/lib/note-schema";
+import { ageAndGender, type Patient } from "@/lib/patients";
 import { patientSheet } from "@/lib/patient-sheet";
 import { prescriptionText, type VisitDetails } from "@/lib/prescription";
 import { PRIMARY_BUTTON, SECONDARY_BUTTON } from "./button-styles";
+import { PencilIcon } from "./icons";
 import { PatientPage } from "./patient-page";
 import { PrescriptionPage } from "./prescription-page";
 import { TextField } from "./text-field";
@@ -16,33 +18,27 @@ const PAGES: [Page, string][] = [
   ["en", "Patient sheet, English"],
 ];
 
-const CLINIC_FIELDS: [keyof ClinicDetails, string][] = [
-  ["doctorName", "Doctor's name"],
-  ["qualification", "Qualification"],
-  ["registrationNumber", "Registration number"],
-  ["clinicName", "Clinic or hospital"],
-  ["clinicAddress", "Address and phone"],
+const CLINIC_FIELDS: [field: keyof ClinicDetails, label: string, placeholder: string][] = [
+  ["doctorName", "Doctor's name", "e.g. Dr. Asha Verma"],
+  ["qualification", "Qualification", "e.g. MBBS, MD"],
+  ["registrationNumber", "Registration number", "As on your registration"],
+  ["clinicName", "Clinic or hospital", "e.g. City Clinic"],
+  ["clinicAddress", "Address and phone", "e.g. Room 2, Main Road, Pune"],
 ];
-
-export interface PatientLabel {
-  patientName: string;
-  patientAge: string;
-}
 
 interface HandoverProps {
   note: Note;
   /** When the doctor approved, already formatted for print. */
   date: string;
-  patient: PatientLabel;
-  onPatientChange: (patient: PatientLabel) => void;
+  patient: Patient;
 }
 
 /** Shown only for an approved note. */
-export function Handover({ note, date, patient, onPatientChange }: HandoverProps) {
+export function Handover({ note, date, patient }: HandoverProps) {
   const [page, setPage] = useState<Page>("prescription");
   const [clinic, setClinic] = useState(loadClinicDetails);
   const [copyMessage, setCopyMessage] = useState<string | null>(null);
-  const visit: VisitDetails = { ...clinic, ...patient, date };
+  const visit: VisitDetails = { ...clinic, patientName: patient.name, patientAge: ageAndGender(patient), date };
   const sheet = page === "prescription" ? null : patientSheet(note, page);
 
   function changeClinic(field: keyof ClinicDetails, value: string) {
@@ -84,15 +80,14 @@ export function Handover({ note, date, patient, onPatientChange }: HandoverProps
           </p>
         )}
         <details className="bg-white px-4 py-1">
-          <summary className="flex min-h-11 cursor-pointer items-center font-semibold text-pen">Patient, doctor and clinic details</summary>
+          <summary className="flex min-h-11 cursor-pointer items-center font-semibold text-pen">Doctor and clinic details</summary>
           <p className="text-sm text-stone-700">
-            Anything left empty prints as a blank to fill by hand. Doctor and clinic details are remembered in this browser.
+            These are made up for the demo. Changes are remembered in this browser. If you change the doctor&apos;s name, the
+            signature line is left empty to sign by hand.
           </p>
           <div className="my-3 grid gap-3 sm:grid-cols-2">
-            <TextField label="Patient's name (made-up)" value={patient.patientName} onChange={(event) => onPatientChange({ ...patient, patientName: event.target.value })} />
-            <TextField label="Age and sex" value={patient.patientAge} onChange={(event) => onPatientChange({ ...patient, patientAge: event.target.value })} />
-            {CLINIC_FIELDS.map(([field, label]) => (
-              <TextField key={field} label={label} value={clinic[field]} onChange={(event) => changeClinic(field, event.target.value)} />
+            {CLINIC_FIELDS.map(([field, label, placeholder]) => (
+              <TextField key={field} label={label} placeholder={placeholder} value={clinic[field]} onChange={(event) => changeClinic(field, event.target.value)} />
             ))}
           </div>
         </details>
@@ -100,11 +95,16 @@ export function Handover({ note, date, patient, onPatientChange }: HandoverProps
           <button type="button" className={PRIMARY_BUTTON} onClick={() => window.print()}>Print</button>
           <button type="button" className={SECONDARY_BUTTON} onClick={() => void copyText()}>Copy as text</button>
         </div>
+        <a href="#prescription" className={`${SECONDARY_BUTTON} flex items-center justify-center gap-2`}>
+          <PencilIcon className="size-4" />
+          Edit or delete a line
+        </a>
+        <p className="text-sm text-stone-700">After a change, approve it again and print a new copy.</p>
         <p role="status" className="text-sm">{copyMessage}</p>
       </div>
-      <div className="relative bg-white p-5 sm:p-8 print:p-0">
+      <div className="bg-white p-5 sm:p-8 print:p-0">
         {/* On screen only. The printed page needs the doctor's own signature. */}
-        <p aria-hidden className="stamp pointer-events-none absolute top-4 right-4 -rotate-8 rounded border-4 border-red-800/70 px-3 pt-1 text-xl font-bold text-red-800/70 print:hidden">
+        <p aria-hidden className="stamp mb-4 ml-auto w-fit -rotate-8 rounded border-4 border-red-800/70 px-3 pt-1 text-xl font-bold text-red-800/70 print:hidden">
           Approved
         </p>
         {sheet && page !== "prescription"

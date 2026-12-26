@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { useWakeLock } from "./use-wake-lock";
 import { AUDIO_BITS_PER_SECOND, MAX_AUDIO_BYTES, MAX_RECORDING_SECONDS } from "@/lib/recording";
 
 const PREFERRED_TYPES = ["audio/webm;codecs=opus", "audio/mp4", "audio/ogg;codecs=opus"];
@@ -52,6 +53,7 @@ export function useRecorder() {
   const [heardSpeech, setHeardSpeech] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const sessionRef = useRef<Session | null>(null);
+  useWakeLock(status === "recording" || status === "paused");
 
   useEffect(
     () => () => {

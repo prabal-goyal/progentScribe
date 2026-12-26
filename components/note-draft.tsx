@@ -8,12 +8,13 @@ import type { Evidence, Medicine, Note } from "@/lib/note-schema";
 import { AddToNote, type AddTarget } from "./add-to-note";
 import { EvidenceLine } from "./evidence-line";
 import { FactEditor, type FactActions } from "./fact-editor";
-import { MedicineEditor } from "./medicine-editor";
+import { MedicineForm } from "./medicine-form";
 
 export interface DraftActions extends FactActions {
   onEditMedicine: (id: string, text: MedicineText) => void;
   onRemoveMedicine: (id: string) => void;
   onAdd: (target: AddTarget, text: string) => void;
+  onAddMedicine: (text: MedicineText) => void;
   onNoAllergies: () => void;
 }
 
@@ -24,6 +25,8 @@ interface NoteDraftProps {
   mentions: string[];
   transcript: string;
   actions: DraftActions;
+  /** Written without the AI, so there are no heard words to show. */
+  isHandwritten: boolean;
 }
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
@@ -49,6 +52,8 @@ interface FactLineProps {
 function FactLine({ section, index, item, detail, transcript, actions, children }: FactLineProps) {
   return (
     <EvidenceLine
+      name={item.value}
+      onDelete={() => actions.onRemove({ section, index, detail: null })}
       sources={[item, detail?.item ?? null]}
       transcript={transcript}
       editor={
@@ -99,10 +104,12 @@ function MedicineLine({ medicine, transcript, actions }: { medicine: Medicine; t
 
   return (
     <EvidenceLine
+      name={name.value}
+      onDelete={() => actions.onRemoveMedicine(medicine.id)}
       sources={[name, strength, ...details]}
       transcript={transcript}
       isDoubtful={frequency !== null && frequencyProblem(frequency, transcript) !== null}
-      editor={<MedicineEditor medicine={medicine} onSave={actions.onEditMedicine} onRemove={actions.onRemoveMedicine} />}
+      editor={<MedicineForm medicine={medicine} submitLabel="Save" onSubmit={(text) => actions.onEditMedicine(medicine.id, text)} />}
     >
       <span className="font-semibold">
         {name.value} {strength?.value}
@@ -118,11 +125,15 @@ function MedicineLine({ medicine, transcript, actions }: { medicine: Medicine; t
   );
 }
 
-export function NoteDraft({ note, mentions, transcript, actions }: NoteDraftProps) {
+export function NoteDraft({ note, mentions, transcript, actions, isHandwritten }: NoteDraftProps) {
   return (
     <section aria-labelledby="draft-heading" className="screen-enter space-y-4">
       <h1 id="draft-heading" className="text-3xl font-bold">Prescription</h1>
-      <p className="text-stone-700">Tap any line to see what was heard, or to change it.</p>
+      <p className="text-stone-700">
+        {isHandwritten
+          ? "Add each line yourself. The same checks run before you approve."
+          : "Tap Edit to see what was heard, or to change it."}
+      </p>
       <div className="bg-white p-5 sm:p-7">
 
       {note.urgentAction && (
@@ -220,6 +231,8 @@ export function NoteDraft({ note, mentions, transcript, actions }: NoteDraftProp
         <Section title="Follow-up">
           <EvidenceLine
             key={note.followUp.value}
+            name={note.followUp.value}
+            onDelete={() => actions.onRemove({ section: "followUp" })}
             sources={[note.followUp]}
             transcript={transcript}
             editor={
@@ -242,9 +255,11 @@ export function NoteDraft({ note, mentions, transcript, actions }: NoteDraftProp
       )}
 
       <AddToNote
-        hasFollowUp={note.followUp !== null}
+        startsOpen={isHandwritten}
+        filledSections={[...(note.followUp ? ["followUp" as const] : []), ...(note.urgentAction ? ["urgentAction" as const] : [])]}
         hasAllergies={note.allergies.length > 0}
         onAdd={actions.onAdd}
+        onAddMedicine={actions.onAddMedicine}
         onNoAllergies={actions.onNoAllergies}
       />
 

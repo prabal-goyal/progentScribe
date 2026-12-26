@@ -1,15 +1,18 @@
 "use client";
 
 import { useState } from "react";
+import { useLeaveWarning } from "@/hooks/use-leave-warning";
+import { formatDate } from "@/hooks/use-today";
 import { goTo, useRequestedScreen, useScrollToTop, type Screen } from "@/hooks/use-screen";
 import { errorMessage, requestNote, type Speech } from "@/lib/api-client";
-import { reviewNote, type MissingField } from "@/lib/checks/review";
+import { reviewNote, type MissingField, type Question } from "@/lib/checks/review";
 import {
   addFact,
   addMedicine,
   confirmName,
   correctName,
   editMedicine,
+  EMPTY_NOTE,
   enteredByDoctor,
   recordNoAllergies,
   removeMedicine,
@@ -18,15 +21,26 @@ import {
   stopCurrentMedicine,
   updateMedicine,
 } from "@/lib/edit-note";
-import { removeFact, setFact } from "@/lib/facts";
+import { listFacts, removeFact, setFact } from "@/lib/facts";
 import type { Note } from "@/lib/note-schema";
+import {
+  addPatient,
+  ageAndGender,
+  loadedPatient,
+  markSeen,
+  patientMismatches,
+  TODAYS_PATIENTS,
+  withRegisteredAge,
+  type Patient,
+} from "@/lib/patients";
 import { AppHeader } from "./app-header";
 import { ApprovalBar } from "./approval-bar";
 import { PRIMARY_BUTTON, SECONDARY_BUTTON } from "./button-styles";
 import { DraftingSlip } from "./drafting-slip";
-import { Handover, type PatientLabel } from "./handover";
-import { HomeExamples, HomeIntro } from "./home-screen";
+import { Handover } from "./handover";
+import { HomeExample, LoadedPatient, TodaysList } from "./home-screen";
 import { NoteDraft, type DraftActions } from "./note-draft";
+import { PatientStrip } from "./patient-strip";
 import type { QuestionActions } from "./question-card";
 import { QuestionList } from "./question-list";
 import { TranscriptInput } from "./transcript-input";
@@ -49,12 +63,26 @@ interface Draft {
   dismissedIds: string[];
   /** Drafting again would discard the doctor's answers, so it is never automatic then. */
   hasAnswers: boolean;
+  isHandwritten: boolean;
   /** Set when the doctor approves. Every later edit clears it. */
   approvedAt: Date | null;
   changes: Change[];
 }
 
-const NO_PATIENT: PatientLabel = { patientName: "", patientAge: "" };
+/** A name loads by itself now, so a visit could be saved under the wrong one. */
+function patientQuestions(note: Note, patient: Patient): Question[] {
+  const mismatches = patientMismatches(note, patient);
+  if (mismatches.length === 0) return [];
+  return [
+    {
+      kind: "patient",
+      id: `patient:${patient.token}:${mismatches.join(",")}`,
+      title: `Is this visit for ${patient.name}?`,
+      detail: `Today's list says ${ageAndGender(patient)}. The conversation says ${mismatches.join(", ")}. If it's someone else, tap "Wrong patient?" above.`,
+      quotes: [],
+    },
+  ];
+}
 
 /** The address may ask for a screen that isn't ready, for example after a refresh. */
 function currentScreen(requested: Screen, available: Screen[], isBusy: boolean): Screen {
@@ -68,18 +96,25 @@ export function Scribe() {
   const [transcript, setTranscript] = useState("");
   /** Null until something in this visit is recorded. */
   const [unclearWords, setUnclearWords] = useState<string[] | null>(null);
-  const [patient, setPatient] = useState(NO_PATIENT);
+  const [patients, setPatients] = useState(TODAYS_PATIENTS);
+  const [chosenToken, setChosenToken] = useState<number | null>(null);
   const [draft, setDraft] = useState<Draft | null>(null);
   const [isTyping, setIsTyping] = useState(false);
   const [isDrafting, setIsDrafting] = useState(false);
+  /** A new number gives the recorder a clean start, so no audio is carried to the next patient. */
+  const [visitNumber, setVisitNumber] = useState(1);
   const [isVoiceBusy, setIsVoiceBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const isBusy = isDrafting || isVoiceBusy;
 
-  const review = draft && reviewNote(draft.note, draft.transcript, unclearWords);
-  const openQuestions = review?.questions.filter((question) => !draft?.dismissedIds.includes(question.id)) ?? [];
+  const patient = loadedPatient(patients, chosenToken);
+  const review =
+    draft && reviewNote(patient ? withRegisteredAge(draft.note, patient) : draft.note, draft.transcript, unclearWords);
+  const allQuestions = [...(draft && patient ? patientQuestions(draft.note, patient) : []), ...(review?.questions ?? [])];
+  const openQuestions = allQuestions.filter((question) => !draft?.dismissedIds.includes(question.id));
   const isOutOfDate = draft !== null && draft.transcript !== transcript;
   const approvedAt = isOutOfDate || isBusy ? null : (draft?.approvedAt ?? null);
+  const sampleTranscript = patient?.sampleTranscript ?? null;
   const hasTranscript = transcript.trim() !== "";
   const hasVisit = hasTranscript || draft !== null || (isTyping && requested === "visit");
 
@@ -90,16 +125,16 @@ export function Scribe() {
   const screen = currentScreen(requested, available, isBusy);
   useScrollToTop(screen);
   const lastChange = draft?.changes.at(-1);
+  useLeaveWarning(hasTranscript || draft !== null);
   const isFreshHome = screen === "home" && !hasVisit;
 
   async function createDraft(text: string) {
     goTo("visit");
     setIsDrafting(true);
     setError(null);
-    setDraft(null);
     try {
       const note = await requestNote(text);
-      setDraft({ note, transcript: text, dismissedIds: [], hasAnswers: false, approvedAt: null, changes: [] });
+      setDraft({ note, transcript: text, dismissedIds: [], hasAnswers: false, isHandwritten: false, approvedAt: null, changes: [] });
       goTo("questions");
     } catch (cause) {
       setError(errorMessage(cause));
@@ -128,12 +163,32 @@ export function Scribe() {
     goTo("visit");
   }
 
-  function startNewPatient() {
+  /** The backup for a visit that was never recorded, or that the AI couldn't read. */
+  function writeByHand() {
+    setDraft({
+      note: EMPTY_NOTE, transcript, dismissedIds: [], hasAnswers: false, isHandwritten: true, approvedAt: null, changes: [],
+    });
+    setError(null);
+    goTo("prescription");
+  }
+
+  function choosePatient(token: number) {
+    setChosenToken(token);
+    // Approval was for the name that was on the page.
+    setDraft((current) => current && { ...current, approvedAt: null });
+  }
+
+  /** A finished visit brings up the next patient. An unfinished one keeps the same patient waiting. */
+  function closeVisit() {
+    if (approvedAt && patient) {
+      setPatients((current) => markSeen(current, patient.token));
+      setChosenToken(null);
+    }
     goTo("home");
     setIsTyping(false);
     setTranscript("");
     setUnclearWords(null);
-    setPatient(NO_PATIENT);
+    setVisitNumber((current) => current + 1);
     setDraft(null);
     setError(null);
   }
@@ -190,9 +245,10 @@ export function Scribe() {
     onEditMedicine: (id, text) => editNote("Medicine saved", (note) => editMedicine(note, id, text)),
     onRemoveMedicine: (id) => editNote("Medicine removed", (note) => removeMedicine(note, id)),
     onNoAllergies: () => editNote("Saved: no known allergies", recordNoAllergies),
-    onAdd: (target, text) => {
+    onAdd: (target, text) => editNote(`Added: ${text}`, (note) => addFact(note, target, text)),
+    onAddMedicine: (text) => {
       const id = crypto.randomUUID();
-      editNote(`Added: ${text}`, (note) => (target === "medicines" ? addMedicine(note, id, text) : addFact(note, target, text)));
+      editNote(`Added: ${text.name.trim()}`, (note) => addMedicine(note, id, text));
     },
   };
 
@@ -211,7 +267,7 @@ export function Scribe() {
         isBusy={isBusy}
         questionCount={openQuestions.length}
         isApproved={approvedAt !== null}
-        onNewPatient={startNewPatient}
+        onNewPatient={closeVisit}
       />
       {screen !== "print" && (
         <p className="hidden print:block">Not approved by the doctor, so there is nothing to print.</p>
@@ -221,11 +277,12 @@ export function Scribe() {
           isFreshHome ? "grid max-w-6xl items-start gap-x-14 gap-y-8 pt-10 lg:grid-cols-2 lg:pt-16" : "max-w-2xl space-y-6 overflow-x-clip py-8"
         } ${screen === "print" ? "" : "print:hidden"}`}
       >
+        {screen !== "home" && patient && <PatientStrip patient={patient} patients={patients} onChoose={choosePatient} />}
         {isOutOfDate && draft && screen !== "home" && (
           <div className="space-y-2 border-l-4 border-amber-500 bg-white p-4">
             <p>
               The conversation has changed since this prescription was drafted.
-              {draft.hasAnswers && " Drafting again clears your answers."}
+              {draft.hasAnswers && " Drafting again clears everything you answered or typed."}
             </p>
             <div className="flex flex-wrap gap-2">
               <button type="button" className={SECONDARY_BUTTON} disabled={isBusy} onClick={() => void createDraft(transcript)}>
@@ -240,16 +297,29 @@ export function Scribe() {
 
         {/* Always mounted, because it holds a recording that is running or not yet sent. */}
         <div className={isFreshHome || (screen === "visit" && !isDrafting) ? "space-y-8" : "hidden"}>
-          {isFreshHome && <HomeIntro />}
+          {isFreshHome && <LoadedPatient patient={patient} />}
           <VoiceInput
+            key={visitNumber}
             hasTranscript={hasTranscript}
-            isDisabled={isBusy}
+            isDisabled={isBusy || patient === null}
+            onUseSample={sampleTranscript ? () => openSample(sampleTranscript) : null}
             onType={startTyping}
+            onWriteByHand={draft ? null : writeByHand}
             onBusyChange={setIsVoiceBusy}
             onTranscribed={handleTranscribed}
           />
         </div>
-        {isFreshHome && <HomeExamples onChoose={openSample} />}
+        {isFreshHome && (
+          <>
+            <TodaysList
+              patients={patients}
+              loadedToken={patient?.token ?? null}
+              onChoose={choosePatient}
+              onAdd={(details) => setPatients((current) => addPatient(current, details))}
+            />
+            <HomeExample />
+          </>
+        )}
         {screen === "home" && hasVisit && (
           <div className="space-y-5">
             <h1 className="text-3xl font-bold">You have a visit open</h1>
@@ -269,6 +339,7 @@ export function Scribe() {
               error={error}
               onChange={setTranscript}
               onSubmit={() => void createDraft(transcript)}
+              onWriteByHand={draft ? null : writeByHand}
             />
             {unclearWords && unclearWords.length > 0 && (
               <p className="text-sm text-stone-700">
@@ -300,22 +371,23 @@ export function Scribe() {
               mentions={review.mentions}
               transcript={draft.transcript}
               actions={draftActions}
+              isHandwritten={draft.isHandwritten}
             />
             <ApprovalBar
               openQuestionCount={openQuestions.length}
               isOutOfDate={isOutOfDate}
+              isEmpty={draft.note.medicines.length === 0 && listFacts(draft.note).length === 0}
               isApproved={approvedAt !== null}
               onApprove={approve}
             />
           </>
         )}
 
-        {screen === "print" && draft && approvedAt && (
+        {screen === "print" && draft && approvedAt && patient && (
           <Handover
             note={draft.note}
-            date={approvedAt.toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" })}
+            date={formatDate(approvedAt)}
             patient={patient}
-            onPatientChange={setPatient}
           />
         )}
       </main>

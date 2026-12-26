@@ -1,6 +1,6 @@
 import type { FormEvent } from "react";
 import { MAX_TRANSCRIPT_LENGTH } from "@/lib/extract-request";
-import { PRIMARY_BUTTON } from "./button-styles";
+import { PRIMARY_BUTTON, TEXT_BUTTON } from "./button-styles";
 
 interface TranscriptInputProps {
   transcript: string;
@@ -12,9 +12,11 @@ interface TranscriptInputProps {
   error: string | null;
   onChange: (transcript: string) => void;
   onSubmit: () => void;
+  /** Null once there is a prescription to edit. */
+  onWriteByHand: (() => void) | null;
 }
 
-export function TranscriptInput({ transcript, isDisabled, isDrafting, isCurrent, shouldFocus, error, onChange, onSubmit }: TranscriptInputProps) {
+export function TranscriptInput({ transcript, isDisabled, isDrafting, isCurrent, shouldFocus, error, onChange, onSubmit, onWriteByHand }: TranscriptInputProps) {
   function handleSubmit(event: FormEvent) {
     event.preventDefault();
     onSubmit();
@@ -36,8 +38,9 @@ export function TranscriptInput({ transcript, isDisabled, isDrafting, isCurrent,
         maxLength={MAX_TRANSCRIPT_LENGTH}
         disabled={isDisabled}
         rows={12}
+        placeholder={"Doctor: Kya hua?\nPatient: Do din se bukhar hai.\nDoctor: Koi allergy?"}
         autoFocus={shouldFocus}
-        className="w-full resize-y rounded-md border border-stone-400 bg-white p-3 leading-relaxed disabled:text-stone-500"
+        className="w-full resize-y rounded-md border border-stone-400 bg-white p-3 leading-relaxed placeholder:text-stone-500 disabled:text-stone-500"
       />
       {isCurrent ? (
         <a href="#questions" className={`${PRIMARY_BUTTON} flex items-center justify-center`}>Continue</a>
@@ -54,6 +57,11 @@ export function TranscriptInput({ transcript, isDisabled, isDrafting, isCurrent,
         <p role="alert" className="rounded-md border border-red-300 bg-red-50 p-3 text-sm text-red-900">
           {error}
         </p>
+      )}
+      {onWriteByHand && !isDrafting && (
+        <button type="button" className={TEXT_BUTTON} disabled={isDisabled} onClick={onWriteByHand}>
+          Write the prescription by hand
+        </button>
       )}
     </form>
   );

@@ -6,6 +6,7 @@
 
 @theme inline {
   --font-sans: var(--font-anek), "Nirmala UI", "Noto Sans Devanagari", sans-serif;
+  --font-signature: var(--font-signature-face), cursive;
 }
 
 /* A hospital corridor: a two-tone painted wall, ballpoint ink, and a highlighter for gaps. */

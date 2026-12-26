@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-const STORAGE_KEY = "opd-scribe-clinic";
+const STORAGE_KEY = "opd-scribe-clinic-v2";
 
 const clinicDetailsSchema = z.object({
   clinicName: z.string(),
@@ -12,18 +12,28 @@ const clinicDetailsSchema = z.object({
 
 export type ClinicDetails = z.infer<typeof clinicDetailsSchema>;
 
-const EMPTY: ClinicDetails = {
-  clinicName: "", clinicAddress: "", doctorName: "", qualification: "", registrationNumber: "",
+/** Invented, and the registration number says so, because it must never match a real doctor's. */
+export const DEMO_CLINIC: ClinicDetails = {
+  clinicName: "Demo City Hospital",
+  clinicAddress: "General Medicine OPD, Room 2",
+  doctorName: "Dr. Ananya Mehta",
+  qualification: "MBBS, MD (General Medicine)",
+  registrationNumber: "DEMO-12345",
 };
+
+/** Only the made-up doctor is signed for. A real name leaves the line empty to sign by hand. */
+export function hasDemoSignature(doctorName: string): boolean {
+  return doctorName === DEMO_CLINIC.doctorName;
+}
 
 /** The doctor's own letterhead, kept in this browser. Patient details are never saved. */
 export function loadClinicDetails(): ClinicDetails {
   try {
     const saved = window.localStorage.getItem(STORAGE_KEY);
-    return saved ? clinicDetailsSchema.parse(JSON.parse(saved)) : EMPTY;
+    return saved ? clinicDetailsSchema.parse(JSON.parse(saved)) : DEMO_CLINIC;
   } catch {
-    // Storage may be blocked or hold an older shape. An empty letterhead still works.
-    return EMPTY;
+    // Storage may be blocked or hold an older shape. The demo letterhead still works.
+    return DEMO_CLINIC;
   }
 }
 
