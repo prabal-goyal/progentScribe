@@ -2,7 +2,7 @@ import { missingFields, type MissingField } from "./checks/review";
 import { dosesPerDay } from "./frequency";
 import type { Evidence, Medicine, Note } from "./note-schema";
 import { numbersIn } from "./numbers";
-import { followUpPhrase, patientPhrases, whenNeededPhrases, type Language, type Phrase } from "./patient-phrases";
+import { amountPhrases, followUpPhrase, NOT_DAILY, patientPhrases, whenNeededPhrases, type Language, type Phrase } from "./patient-phrases";
 
 export interface PatientSheet {
   urgent: string | null;
@@ -26,9 +26,6 @@ const ASK_DOCTOR: Record<MissingField | "limit", Phrase> = {
 
 const EXPLAIN: Phrase = { en: "How to take it: ask the doctor to explain", hi: "कैसे लेनी है: डॉक्टर से समझ लें" };
 
-/** Taking a weekly medicine every day can be fatal, so the sheet says it outright. */
-const NOT_DAILY: Phrase = { en: "Do NOT take this every day", hi: "यह दवा रोज़ नहीं लेनी है" };
-
 function isLessThanDaily({ frequency, timing }: Medicine): boolean {
   const doses = [frequency, timing].flatMap((item) => (item ? (dosesPerDay(item.value) ?? []) : []));
   return doses.some((count) => count < 1);
@@ -40,21 +37,25 @@ const CHANGES: Record<"continue" | "stop" | "change", Phrase> = {
   change: { en: "Changed by the doctor. If the new dose is not above, ask", hi: "डॉक्टर ने बदली है। नई खुराक ऊपर न हो तो पूछ लें" },
 };
 
+/** A question, or words that run past one sentence, are a conversation and not an instruction. */
+const CONVERSATION = /\?|[.!।]\s+\S/;
+
 /**
  * The Hindi sheet repeats what the patient heard. Anything with a number uses
  * the checked value instead, because the spoken words may include a correction.
  */
-function doctorsWords(item: Evidence, language: Language): string {
-  const isSafeToQuote = language === "hi" && item.quote !== null && numbersIn(item.value).size === 0;
-  return isSafeToQuote && item.quote ? item.quote : item.value;
+function spokenWords(item: Evidence): string | null {
+  if (item.quote === null || CONVERSATION.test(item.quote)) return null;
+  return numbersIn(item.value).size === 0 ? item.quote : null;
 }
 
 export function patientSheet(note: Note, language: Language): PatientSheet {
   const untranslated: string[] = [];
 
   function ownWords(item: Evidence): string {
-    const words = doctorsWords(item, language);
-    if (language === "hi") untranslated.push(words);
+    if (language === "en") return item.value;
+    const words = spokenWords(item) ?? item.value;
+    untranslated.push(words);
     return words;
   }
 
@@ -65,9 +66,10 @@ export function patientSheet(note: Note, language: Language): PatientSheet {
 
   function medicineLines(medicine: Medicine): string[] {
     const { asNeeded, amount, frequency, timing, duration, instructions } = medicine;
-    const others = [amount, frequency, timing, duration, instructions].filter((item) => item !== null);
+    const others = [frequency, timing, duration, instructions].filter((item) => item !== null);
     const stated = [
       ...(asNeeded ? [instruction(asNeeded, whenNeededPhrases)] : []),
+      ...(amount ? [instruction(amount, amountPhrases)] : []),
       ...others.map((item) => instruction(item)),
     ];
     const gaps = missingFields(medicine).map((field) => {
@@ -75,9 +77,8 @@ export function patientSheet(note: Note, language: Language): PatientSheet {
       return ASK_DOCTOR[gap][language];
     });
     // The patient may not be able to read an untranslated line, so they are told to ask.
-    if (language === "hi" && frequency && !patientPhrases(frequency.value)) {
-      gaps.push(EXPLAIN.hi);
-    }
+    const isUnreadable = (item: Evidence) => !patientPhrases(item.value) && (item === frequency || spokenWords(item) === null);
+    if (language === "hi" && (others.some(isUnreadable) || (amount && !amountPhrases(amount.value)))) gaps.push(EXPLAIN.hi);
     const warnings = isLessThanDaily(medicine) ? [NOT_DAILY[language]] : [];
     return [...new Set([...warnings, ...stated, ...gaps])];
   }

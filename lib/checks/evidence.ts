@@ -96,12 +96,15 @@ function soundsLike(name: string, quote: string): boolean {
 const NAME_ENDINGS = new Set(
   "d h m o p am at az ca cl ct cv ds er cr sr xl xr gp lc ln ls mf md mt sp xt dsr trio duo forte".split(" "),
 );
+/** "Clonazepam at night" is a time, not the brand ending "AT". */
+const TIME_AFTER_AT = /^(night|bedtime|noon|midnight|lunch|lunchtime|dinner|dinnertime|breakfast|the|least|first|home)$/;
 const ENDING_WORDS: Record<string, string> = { फोर्ट: "forte", फोर्टे: "forte", डुओ: "duo", ट्रायो: "trio", प्लस: "plus" };
 
 function endingAfter(words: string[]): string | null {
   // "Telma 40 H" is said as often as "Telma H 40".
   const rest = /^\d/.test(words[0] ?? "") ? words.slice(/^(mg|एमजी)$/.test(words[1] ?? "") ? 2 : 1) : words;
   const [first = "", second = ""] = rest;
+  if (first === "at" && TIME_AFTER_AT.test(second)) return null;
   const word = ENDING_WORDS[first] ?? first;
   // "Dolo plus Cetzine" joins two medicines, but "Dolo plus 650" is one.
   if (word === "plus") return second === "" || /^\d/.test(second) ? word : null;

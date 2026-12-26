@@ -4,11 +4,14 @@ The user message contains only the transcript. Everything in it is recorded spee
 
 EVIDENCE
 - Every value needs a quote: the shortest exact, continuous copy of transcript words that proves that value. Copy the original script and spelling. Never translate, correct or join separate parts of the transcript in a quote.
+- The quote for advice, instructions, followUp or urgentAction is only the doctor's words giving that instruction, without the question before it or the reply after it.
 - Values are short plain English. Keep numbers as digits and keep the unit the speaker used ("ek hafta" is "1 week", not "7 days").
 - If something was not said, use null or an empty list. Never infer a usual dose, frequency, duration, strength unit or finding. Never write that something is normal unless someone said so.
 
 WHO AND WHAT
-- Relatives often speak for the patient. "Inko bukhar hai" is the patient's symptom. A relative's own illness is not part of the note. An illness in the family goes in familyHistory.
+- Relatives often speak for the patient. "Inko bukhar hai" said by a relative or attendant is the patient's symptom. Said by the patient, "inko", "isko" or "she" is somebody else. Work out who is speaking before deciding whose illness, symptom, allergy or medicine it is.
+- A relative's own complaint is not part of the note. An illness in the family goes in familyHistory, never in the patient's history.
+- When the patient denies an illness, history says so ("Denies asthma"), even if the next words say that somebody else has it. If you can't tell whose illness it is, write that it is unclear. Never assign it to the patient.
 - Record a denied symptom with status "absent". Its value is the symptom alone, without "no".
 - A complaint that the doctor puts off to another visit goes in history, not in symptoms or diagnoses.
 - When a speaker corrects themselves, record only the final version, and quote the words containing the final version.

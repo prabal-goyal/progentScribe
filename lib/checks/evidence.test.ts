@@ -170,6 +170,8 @@ describe("evidence", () => {
     ["Newbrand", "Newbrand", "Newbrand Forte do baar"],
     ["Newbrand", "Newbrand", "Newbrand plus 650 lena"],
     ["Metolar", "Metolar", "Metolar XR 25 ek"],
+    ["Newbrand", "Newbrand", "Newbrand AT 50 subah"],
+    ["Newbrand", "Newbrand", "Newbrand AT at night"],
   ])("notices a dropped ending: %s from %s in %s", (value, quote, transcript) => {
     expect(nameProblem({ value, quote }, transcript)).not.toBeNull();
   });
@@ -181,6 +183,8 @@ describe("evidence", () => {
     ["Dolo", "Dolo 650", "Dolo 650 OD paanch din"],
     ["Dolo", "Dolo", "Dolo plus Cetzine likh raha hoon"],
     ["Dolo", "Dolo", "Dolo do din, haan ji"],
+    ["Dolo", "Dolo", "Dolo at night for 3 days"],
+    ["Dolo", "Dolo 650", "Dolo 650 mg at bedtime"],
     ["Dolo", "डोलो", "डोलो जी सुबह लेना"],
     ["Dolo", "डोलो", "डोलो के बाद पानी"],
     ["Drotin", "Drotin 80", "Drotin DS nahi, simple Drotin 80 lena"],

@@ -96,6 +96,11 @@ describe("the patient sheet", () => {
     },
   );
 
+  it("says a bare amount is for one time", () => {
+    const { lines } = patientSheet({ ...EMPTY, medicines: [medicine("X", { amount: "1", frequency: "Once daily" })] }, "hi").medicines[0];
+    expect(lines.slice(0, 2)).toEqual(["एक बार में 1", "दिन में 1 बार"]);
+  });
+
   it("does not say it about a daily medicine", () => {
     expect(doseLines("Twice daily")).toEqual(["दिन में 2 बार", "1 महीने तक"]);
   });
@@ -106,6 +111,16 @@ describe("the patient sheet", () => {
       "Do NOT take this every day", "Daily except Sunday", "for 1 month",
     ]);
   });
+
+  it.each(["ghar pe kaun dega? main dunga", "Main naap ke dunga. Haan aap hi dena."])(
+    "prints the checked instruction instead of a conversation: %s",
+    (quote) => {
+      const syrup = { ...medicine("X", {}), instructions: { value: "Son to give the dose", quote } };
+      const { lines } = patientSheet({ ...EMPTY, medicines: [syrup] }, "hi").medicines[0];
+      expect(lines).toContain("Son to give the dose");
+      expect(lines).toContain("कैसे लेनी है: डॉक्टर से समझ लें");
+    },
+  );
 
   it("tells the patient which old medicine to stop", () => {
     const old = { ...enteredByDoctor("Atenolol"), identified: true, details: null, action: "stop" } as const;
