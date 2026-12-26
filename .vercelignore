@@ -1,0 +1,7 @@
+# Study notes and paid model tests are not part of the app
+*.md
+evals
+.env*
+.next
+node_modules
+*.tsbuildinfo

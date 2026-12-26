@@ -1,0 +1,100 @@
+import { missingFields, type MissingField } from "./checks/review";
+import { dosesPerDay } from "./frequency";
+import type { Evidence, Medicine, Note } from "./note-schema";
+import { numbersIn } from "./numbers";
+import { followUpPhrase, patientPhrases, type Language, type Phrase } from "./patient-phrases";
+
+export interface PatientSheet {
+  urgent: string | null;
+  medicines: { id: string; name: string; lines: string[] }[];
+  /** Medicines the patient already had, with what to do about them. */
+  changes: string[];
+  tests: string[];
+  advice: string[];
+  followUp: string | null;
+  /** Lines with no fixed sentence, shown in the doctor's own words. */
+  untranslated: string[];
+}
+
+const ASK_DOCTOR: Record<MissingField | "limit", Phrase> = {
+  strength: { en: "Strength: ask the doctor", hi: "कितने mg: डॉक्टर से पूछ लें" },
+  amount: { en: "How much each time: ask the doctor", hi: "एक बार में कितनी: डॉक्टर से पूछ लें" },
+  frequency: { en: "How often: ask the doctor", hi: "कब लेनी है: डॉक्टर से पूछ लें" },
+  duration: { en: "For how long: ask the doctor", hi: "कितने दिन: डॉक्टर से पूछ लें" },
+  limit: { en: "Most times in one day: ask the doctor", hi: "एक दिन में ज़्यादा से ज़्यादा कितनी बार: डॉक्टर से पूछ लें" },
+};
+
+const EXPLAIN: Phrase = { en: "How to take it: ask the doctor to explain", hi: "कैसे लेनी है: डॉक्टर से समझ लें" };
+
+/** Taking a weekly medicine every day can be fatal, so the sheet says it outright. */
+const NOT_DAILY: Phrase = { en: "Do NOT take this every day", hi: "यह दवा रोज़ नहीं लेनी है" };
+
+function isLessThanDaily({ frequency, timing }: Medicine): boolean {
+  const doses = [frequency, timing].flatMap((item) => (item ? (dosesPerDay(item.value) ?? []) : []));
+  return doses.some((count) => count < 1);
+}
+
+const CHANGES: Record<"continue" | "stop" | "change", Phrase> = {
+  stop: { en: "STOP taking", hi: "बंद करें" },
+  continue: { en: "Keep taking as before", hi: "पहले की तरह लेते रहें" },
+  change: { en: "Changed by the doctor. If the new dose is not above, ask", hi: "डॉक्टर ने बदली है। नई खुराक ऊपर न हो तो पूछ लें" },
+};
+
+/**
+ * The Hindi sheet repeats what the patient heard. Anything with a number uses
+ * the checked value instead, because the spoken words may include a correction.
+ */
+function doctorsWords(item: Evidence, language: Language): string {
+  const isSafeToQuote = language === "hi" && item.quote !== null && numbersIn(item.value).size === 0;
+  return isSafeToQuote && item.quote ? item.quote : item.value;
+}
+
+export function patientSheet(note: Note, language: Language): PatientSheet {
+  const untranslated: string[] = [];
+
+  function ownWords(item: Evidence): string {
+    const words = doctorsWords(item, language);
+    if (language === "hi") untranslated.push(words);
+    return words;
+  }
+
+  function instruction(item: Evidence): string {
+    const phrases = patientPhrases(item.value);
+    return phrases ? phrases.map((phrase) => phrase[language]).join(", ") : ownWords(item);
+  }
+
+  function medicineLines(medicine: Medicine): string[] {
+    const { asNeeded, amount, frequency, timing, duration, instructions } = medicine;
+    const stated = [asNeeded, amount, frequency, timing, duration, instructions]
+      .filter((item) => item !== null)
+      .map(instruction);
+    const gaps = missingFields(medicine).map((field) => {
+      const gap = field === "frequency" && asNeeded ? "limit" : field;
+      return ASK_DOCTOR[gap][language];
+    });
+    // The patient may not be able to read an untranslated line, so they are told to ask.
+    if (language === "hi" && frequency && !patientPhrases(frequency.value)) {
+      gaps.push(EXPLAIN.hi);
+    }
+    const warnings = isLessThanDaily(medicine) ? [NOT_DAILY[language]] : [];
+    return [...new Set([...warnings, ...stated, ...gaps])];
+  }
+
+  const followUp = note.followUp && (followUpPhrase(note.followUp.value)?.[language] ?? ownWords(note.followUp));
+
+  return {
+    urgent: note.urgentAction && ownWords(note.urgentAction),
+    medicines: note.medicines.map((medicine) => ({
+      id: medicine.id,
+      name: [medicine.name.value, medicine.strength?.value].filter(Boolean).join(" "),
+      lines: medicineLines(medicine),
+    })),
+    changes: note.currentMedicines.flatMap((item) =>
+      item.action === "unspecified" ? [] : [`${item.value}: ${CHANGES[item.action][language]}`],
+    ),
+    tests: note.testsOrdered.map((item) => item.value),
+    advice: note.advice.map(ownWords),
+    followUp,
+    untranslated,
+  };
+}
