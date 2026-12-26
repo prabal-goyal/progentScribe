@@ -41,7 +41,7 @@ function note(details: Partial<Note> = {}): Note {
     medicines: [],
     testsOrdered: [],
     advice: [],
-    followUp: null,
+    followUp: { value: "After 5 days", quote: null },
     ...details,
   };
 }
@@ -369,5 +369,28 @@ describe("safety", () => {
     const invented = { value: "5 days", quote: "paanch din" };
     const draft = note({ medicines: [medicine("a", "Dolo", { ...complete, duration: invented })] });
     expect(kinds(draft)).toEqual(["verify"]);
+  });
+});
+
+describe("the next visit", () => {
+  const unplanned = (details: Partial<Note>) => kinds(note({ followUp: null, ...details }));
+  const treated = [medicine("a", "Dolo", { ...complete, strength: entered("650") })];
+
+  it("is asked about last when nobody mentioned it", () => {
+    expect(unplanned({ medicines: treated })).toEqual(["followUp"]);
+    expect(unplanned({ testsOrdered: [entered("CBC")] })).toEqual(["followUp"]);
+    expect(unplanned({ medicines: [medicine("a", "Dolo")] })).toEqual(["missing", "followUp"]);
+  });
+
+  it("is not asked about when stated, in an emergency, or when nothing was ordered", () => {
+    expect(kinds(note({ medicines: treated }))).toEqual([]);
+    expect(unplanned({ medicines: treated, urgentAction: entered("Admit now") })).toEqual([]);
+    expect(unplanned({})).toEqual([]);
+  });
+
+  it("is settled by the doctor's answer", () => {
+    const answered = settleValue(note({ followUp: null, medicines: treated }), { type: "fact", ref: { section: "followUp" } }, "After 1 week");
+    expect(answered.followUp).toEqual(entered("After 1 week"));
+    expect(kinds(answered)).toEqual([]);
   });
 });

@@ -95,6 +95,13 @@ function separateWhenNeeded(text: MedicineText): MedicineText {
   return { ...text, frequency: "", asNeeded: text.asNeeded.trim() || "Only when needed" };
 }
 
+/** Typed as "fever" or "for fever", but the prescription must still say it is only for then. */
+function typedValue(field: MedicineField, text: string): string {
+  const value = text.trim();
+  if (field !== "asNeeded" || value === "" || /\b(?:only|if|when|as|sos|prn)\b/i.test(value)) return value;
+  return `Only for ${value.replace(/^for /i, "")}`;
+}
+
 /** Unchanged fields keep their proof. An emptied field becomes "not stated" again. */
 export function editMedicine(note: Note, id: string, text: MedicineText): Note {
   const medicine = note.medicines.find((item) => item.id === id);
@@ -104,8 +111,9 @@ export function editMedicine(note: Note, id: string, text: MedicineText): Note {
   const renamed = name && name !== medicine.name.value ? correctName(note, id, name) : note;
   const changes: MedicineChanges = {};
   for (const field of Object.keys(fields) as MedicineField[]) {
-    const value = fields[field].trim();
-    if (value !== (medicine[field]?.value ?? "")) changes[field] = value ? enteredByDoctor(value) : null;
+    if (fields[field].trim() === (medicine[field]?.value ?? "")) continue;
+    const value = typedValue(field, fields[field]);
+    changes[field] = value ? enteredByDoctor(value) : null;
   }
   return updateMedicine(renamed, id, changes);
 }

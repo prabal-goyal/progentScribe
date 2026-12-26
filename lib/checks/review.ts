@@ -1,4 +1,4 @@
-import { allergyTargets, findDrug, listedDrugNames } from "../drugs";
+import { allergyTargets, findDrug, isEverydayMedicine, listedDrugNames } from "../drugs";
 import { dosesPerDay, isSingleDose } from "../frequency";
 import { listFacts, type FactRef } from "../facts";
 import type { Evidence, Medicine, MedicineField, Note } from "../note-schema";
@@ -24,7 +24,7 @@ export type Question =
       medicineId: string;
     })
   | (QuestionBase & { kind: "verify"; target: VerifyTarget; value: string })
-  | (QuestionBase & { kind: "note" | "patient" })
+  | (QuestionBase & { kind: "note" | "patient" | "followUp" })
   | (QuestionBase & {
       kind: "caution";
       /** Set when the doctor may want to stop a medicine the patient already takes. */
@@ -389,6 +389,21 @@ function missingQuestions(note: Note): Question[] {
   });
 }
 
+/** The most common gap in Indian prescriptions. Someone sent to emergency care has no OPD visit to plan. */
+function followUpQuestions(note: Note): Question[] {
+  const hasPlan = note.medicines.length > 0 || note.testsOrdered.length > 0;
+  if (note.followUp || note.urgentAction || !hasPlan) return [];
+  return [
+    {
+      kind: "followUp",
+      id: "follow-up",
+      title: "When should the patient come back?",
+      detail: "Follow-up was not stated.",
+      quotes: [],
+    },
+  ];
+}
+
 function listedStrengths(medicine: Medicine): number[] {
   const found = findDrug(medicine.name.value);
   return found?.exact ? found.drug.strengths : [];
@@ -476,8 +491,7 @@ function confirmAllergyQuestions(note: Note, isFromRecording: boolean): Question
 
 /**
  * A misheard name can be another real medicine, spoken clearly as far as the
- * speech model knows. Our list is the only other check, so anything outside it
- * is confirmed.
+ * speech model knows. So anything but an everyday medicine is confirmed.
  */
 function hearingProblem(name: Evidence, unclearWords: string[]): string | null {
   const { quote } = name;
@@ -485,7 +499,10 @@ function hearingProblem(name: Evidence, unclearWords: string[]): string | null {
   if (unclearWords.some((word) => containsPhrase(quote, word))) {
     return "This part of the recording was not clear.";
   }
-  return findDrug(name.value)?.exact ? null : "It isn't in our list, so it may have been misheard.";
+  if (isEverydayMedicine(name.value)) return null;
+  return findDrug(name.value)?.exact
+    ? "Medicine names can sound alike, so please confirm it."
+    : "It isn't in our list, so it may have been misheard.";
 }
 
 function heardMedicineQuestions(note: Note, transcript: string, unclearWords: string[]): Question[] {
@@ -547,6 +564,7 @@ export function reviewNote(note: Note, transcript: string, unclearWords: string[
       ...unnamedMedicineQuestions(note),
       ...factQuestions(note, transcript),
       ...missingQuestions(note),
+      ...followUpQuestions(note),
     ],
     mentions: mentionsFor(note, transcript),
   };

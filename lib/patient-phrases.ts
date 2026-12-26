@@ -119,7 +119,9 @@ const RULES: Rule[] = [
   }],
   [`${N} (?:per dose|each time|at a time)`, ([number]) => ({ en: `${count(number)} at a time`, hi: `एक बार में ${count(number)}` })],
   ["(?:only )?(?:when|if|as) (?:needed|required)|sos|prn", () => ({ en: "only when needed", hi: "सिर्फ़ ज़रूरत पड़ने पर" })],
-  [`(?:only )?(?:for|if|when there is|if there is) ${COMPLAINT}`, ([complaint]) => ({ en: `only if you have ${complaint}`, hi: `सिर्फ़ ${COMPLAINTS[complaint]} होने पर` })],
+  // A reason is not a condition: "for acidity" must not tell the patient to skip a daily dose.
+  [`for ${COMPLAINT}`, ([complaint]) => ({ en: `for ${complaint}`, hi: `${COMPLAINTS[complaint]} के लिए` })],
+  [`(?:only for|(?:only )?(?:if|when there is|if there is)) ${COMPLAINT}`, ([complaint]) => ({ en: `only if you have ${complaint}`, hi: `सिर्फ़ ${COMPLAINTS[complaint]} होने पर` })],
   [`(?:single dose|one dose) (?:then )?repeat(?:ed)? (?:once )?after ${N} ${PERIOD}`, ([number, period]) => {
     const length = count(number);
     return {
@@ -184,11 +186,21 @@ export function patientPhrases(text: string): Phrase[] | null {
   return phrases.length > 0 ? phrases : null;
 }
 
+/** For a medicine taken only when needed, "for fever" is the condition. */
+export function whenNeededPhrases(text: string): Phrase[] | null {
+  return patientPhrases(text.trim().replace(/^for /i, "only for "));
+}
+
 const RETURN_VISIT = new RegExp(
   `^(?:(?:return|review|come back|follow up|revisit|recheck)(?: visit)? )?(?:after |in )?${N} ${PERIOD}$`,
 );
 
+const RETURN_IF_NOT_BETTER = /^(?:(?:return|come back|review) )?(?:only )?if not better$/;
+
 export function followUpPhrase(text: string): Phrase | null {
+  if (RETURN_IF_NOT_BETTER.test(normalise(text))) {
+    return { en: "Come back if you are not better", hi: "आराम न मिले तो फिर दिखाएं" };
+  }
   const match = UNSAFE_SYMBOLS.test(text) ? null : normalise(text).match(RETURN_VISIT);
   if (!match) return null;
   const length = count(match[1]);

@@ -12,6 +12,9 @@ const VISIT: VisitDetails = {
   patientName: "", patientAge: "", date: "1 Jan 2027",
 };
 
+/** The next visit is settled, so only the medicines can raise questions. */
+const PLANNED = addFact(EMPTY, "followUp", "After 5 days");
+
 const BLANK_TEXT: MedicineText = {
   name: "", strength: "", form: "", amount: "", frequency: "", duration: "", timing: "", asNeeded: "", instructions: "",
 };
@@ -141,7 +144,7 @@ describe("editing the draft", () => {
 
   it("keeps every detail typed for a new medicine", () => {
     const typed = { ...BLANK_TEXT, name: "Azithral", strength: "500 mg", frequency: "OD", duration: "3 days" };
-    const edited = addMedicine(EMPTY, "new", typed);
+    const edited = addMedicine(PLANNED, "new", typed);
     expect(edited.medicines[0]).toMatchObject({
       name: { value: "Azithral" }, strength: { value: "500 mg" }, frequency: { value: "OD" }, duration: { value: "3 days" },
     });
@@ -153,11 +156,19 @@ describe("editing the draft", () => {
       ...BLANK_TEXT, name: "Paracetamol", strength: "500 mg", amount: "1 tablet", frequency: "1-0-1",
       timing: "After food", duration: "5 days", asNeeded: "For fever",
     };
-    expect(patientSheet(addMedicine(addFact(EMPTY, "followUp", "After 5 days"), "new", examples), "hi").untranslated).toEqual([]);
+    expect(patientSheet(addMedicine(PLANNED, "new", examples), "hi").untranslated).toEqual([]);
+  });
+
+  it("tells a reason for a medicine apart from a condition for taking it", () => {
+    const hindi = (details: Partial<MedicineText>) =>
+      patientSheet(addMedicine(PLANNED, "new", { ...BLANK_TEXT, name: "Pan 40", frequency: "OD", ...details }), "hi").medicines[0].lines;
+    expect(hindi({ instructions: "For acidity" })).toContain("एसिडिटी के लिए");
+    expect(hindi({ asNeeded: "For acidity" })).toContain("सिर्फ़ एसिडिटी होने पर");
+    expect(hindi({ asNeeded: "acidity" })).toContain("सिर्फ़ एसिडिटी होने पर");
   });
 
   it("asks for a daily limit when SOS is typed under how often", () => {
-    const edited = addMedicine(EMPTY, "new", { ...BLANK_TEXT, name: "Dolo 650", frequency: "SOS" });
+    const edited = addMedicine(PLANNED, "new", { ...BLANK_TEXT, name: "Dolo 650", frequency: "SOS" });
     expect(edited.medicines[0]).toMatchObject({ frequency: null, asNeeded: { value: "Only when needed" } });
     expect(reviewNote(edited, "").questions).toMatchObject([{ kind: "missing", fields: ["frequency"], isAsNeeded: true }]);
   });

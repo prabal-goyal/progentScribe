@@ -2,7 +2,7 @@ import { missingFields, type MissingField } from "./checks/review";
 import { dosesPerDay } from "./frequency";
 import type { Evidence, Medicine, Note } from "./note-schema";
 import { numbersIn } from "./numbers";
-import { followUpPhrase, patientPhrases, type Language, type Phrase } from "./patient-phrases";
+import { followUpPhrase, patientPhrases, whenNeededPhrases, type Language, type Phrase } from "./patient-phrases";
 
 export interface PatientSheet {
   urgent: string | null;
@@ -58,16 +58,18 @@ export function patientSheet(note: Note, language: Language): PatientSheet {
     return words;
   }
 
-  function instruction(item: Evidence): string {
-    const phrases = patientPhrases(item.value);
+  function instruction(item: Evidence, toPhrases = patientPhrases): string {
+    const phrases = toPhrases(item.value);
     return phrases ? phrases.map((phrase) => phrase[language]).join(", ") : ownWords(item);
   }
 
   function medicineLines(medicine: Medicine): string[] {
     const { asNeeded, amount, frequency, timing, duration, instructions } = medicine;
-    const stated = [asNeeded, amount, frequency, timing, duration, instructions]
-      .filter((item) => item !== null)
-      .map(instruction);
+    const others = [amount, frequency, timing, duration, instructions].filter((item) => item !== null);
+    const stated = [
+      ...(asNeeded ? [instruction(asNeeded, whenNeededPhrases)] : []),
+      ...others.map((item) => instruction(item)),
+    ];
     const gaps = missingFields(medicine).map((field) => {
       const gap = field === "frequency" && asNeeded ? "limit" : field;
       return ASK_DOCTOR[gap][language];

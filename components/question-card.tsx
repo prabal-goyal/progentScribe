@@ -18,6 +18,7 @@ export interface QuestionActions {
 
 const FREQUENCIES = ["Once daily", "Twice daily", "3 times daily"];
 const DAILY_LIMITS = ["Up to 2 times a day", "Up to 3 times a day", "Up to 4 times a day"];
+const FOLLOW_UPS = ["After 3 days", "After 5 days", "After 1 week", "After 1 month", "If not better"];
 const WHEN_NEEDED = "Only when needed";
 
 const DISMISS_LABELS: Record<Question["kind"], string> = {
@@ -30,6 +31,7 @@ const DISMISS_LABELS: Record<Question["kind"], string> = {
   note: "Noted",
   patient: "Yes, it's this patient",
   missing: "Skip, leave blank",
+  followUp: "Skip, leave blank",
 };
 
 function Quotes({ quotes }: { quotes: string[] }) {
@@ -95,6 +97,17 @@ export function QuestionCard({ question, actions }: { question: Question; action
               onAnswer={(answer) => actions.onAnswer(question.medicineId, "duration", answer)}
             />
           )}
+        </div>
+      )}
+
+      {question.kind === "followUp" && (
+        <div className="mt-3">
+          <ChoiceInput
+            label="Next visit"
+            choices={FOLLOW_UPS}
+            placeholder="e.g. After 2 weeks"
+            onAnswer={(answer) => actions.onSettle({ type: "fact", ref: { section: "followUp" } }, answer)}
+          />
         </div>
       )}
 

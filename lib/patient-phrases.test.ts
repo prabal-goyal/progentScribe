@@ -49,5 +49,7 @@ it.each([
 
 it("reads a return visit, but not a conditional one", () => {
   expect(followUpPhrase("Review after one week")?.hi).toBe("1 हफ्ते बाद फिर दिखाएं");
+  expect(followUpPhrase("If not better")?.hi).toBe("आराम न मिले तो फिर दिखाएं");
+  expect(followUpPhrase("If not better in 3 days")).toBeNull();
   expect(followUpPhrase("In 3 days if fever persists")).toBeNull();
 });
