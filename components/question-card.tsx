@@ -114,8 +114,12 @@ export function QuestionCard({ question, actions }: { question: Question; action
       {question.kind === "name" && !isReplacing && (
         <div className="mt-3">
           <ChoiceInput
-            label="Misheard? Correct the name. The dose is kept."
-            choices={[]}
+            label={
+              question.suggestions.length > 0
+                ? "Did you mean one of these? The dose is kept."
+                : "Misheard? Correct the name. The dose is kept."
+            }
+            choices={question.suggestions}
             placeholder="Name and strength"
             onAnswer={(name) => actions.onCorrectName(question.medicineId, name)}
           />
@@ -125,8 +129,8 @@ export function QuestionCard({ question, actions }: { question: Question; action
       {question.kind === "verify" && (
         <div className="mt-3">
           <ChoiceInput
-            label="Or correct it"
-            choices={[]}
+            label={question.suggestions?.length ? "Did you mean one of these?" : "Or correct it"}
+            choices={question.suggestions ?? []}
             placeholder="Correct value"
             onAnswer={(value) => actions.onSettle(question.target, value)}
           />

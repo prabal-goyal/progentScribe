@@ -1,4 +1,4 @@
-import { CLASSES, HAND_PICKED_ROWS, SOURCED_ROWS } from "./drug-list";
+import { BRAND_ROWS, CLASSES, COMMON_PAIR_ROWS, HAND_PICKED_ROWS, SOURCED_ROWS } from "./drug-list";
 import { normalise } from "./text";
 
 export interface Drug {
@@ -13,7 +13,7 @@ const CLASS_BY_INGREDIENT = new Map(
 );
 
 const DRUGS = new Map<string, Drug>(
-  [...HAND_PICKED_ROWS, ...SOURCED_ROWS].flatMap(([names, contents, strengths]) => {
+  [...HAND_PICKED_ROWS, ...SOURCED_ROWS, ...BRAND_ROWS, ...COMMON_PAIR_ROWS].flatMap(([names, contents, strengths]) => {
     const ingredients = contents.split("+");
     const classes = ingredients.flatMap((item) => CLASS_BY_INGREDIENT.get(item) ?? []);
     return names

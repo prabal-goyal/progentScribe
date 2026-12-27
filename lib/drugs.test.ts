@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { CLASSES, HAND_PICKED_ROWS, SOURCED_ROWS } from "./drug-list";
+import { BRAND_ROWS, CLASSES, COMMON_PAIR_ROWS, HAND_PICKED_ROWS, SOURCED_ROWS } from "./drug-list";
 import { allergyTargets, findDrug, isEverydayMedicine } from "./drugs";
 
-const ROWS = [...HAND_PICKED_ROWS, ...SOURCED_ROWS];
+const ROWS = [...HAND_PICKED_ROWS, ...SOURCED_ROWS, ...BRAND_ROWS, ...COMMON_PAIR_ROWS];
 
 describe("the medicine list", () => {
   it("names every medicine once, in the form it is searched by", () => {
@@ -19,6 +19,7 @@ describe("the medicine list", () => {
   it.each([
     ["Voveran", "Etoricoxib"], ["Metrogyl", "Tinidazole"], ["Tegretol", "Eptoin"], ["Cetirizine", "Atarax"],
     ["Omez", "Nexpro"], ["Cardace", "Envas"], ["Azithral", "Clarithromycin"],
+    ["Ibuprofen", "Nepra D"], ["Disprin", "Ecosprin AV"], ["Asthalin", "Ascoril LS"],
   ])("links a reaction to %s with %s", (allergy, name) => {
     const drug = findDrug(name)?.drug;
     expect(allergyTargets(allergy).some((target) => drug?.classes.includes(target))).toBe(true);
@@ -27,7 +28,7 @@ describe("the medicine list", () => {
 
 it("still confirms a less common medicine when it was heard in a recording", () => {
   expect(["Dolo 650", "Pan D", "Metformin"].every(isEverydayMedicine)).toBe(true);
-  expect(["Methotrexate", "Clonazepam", "Clobazam", "Tiova"].some(isEverydayMedicine)).toBe(false);
+  expect(["Methotrexate", "Clonazepam", "Clobazam", "Tiova", "Nepra D", "Pantop"].some(isEverydayMedicine)).toBe(false);
 });
 
 describe("finding a medicine", () => {

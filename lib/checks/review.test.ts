@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { settleValue, stopCurrentMedicine } from "../edit-note";
+import { correctName, settleValue, stopCurrentMedicine } from "../edit-note";
 import type { Medicine, Note } from "../note-schema";
 import { SAMPLES } from "../samples";
 import { evidenceProblem, frequencyProblem } from "./evidence";
@@ -107,13 +107,13 @@ describe("allergies", () => {
   });
 
   it("asks about every medicine whose contents we don't know, in one question", () => {
-    const unlisted = [medicine("a", "Advent", complete), medicine("b", "Brandnova", complete), medicine("c", "Dolo", complete)];
+    const unlisted = [medicine("a", "Zyntrofex", complete), medicine("b", "Brandnova", complete), medicine("c", "Dolo", complete)];
     const { questions } = reviewNote(note({ allergies: [penicillin()], medicines: unlisted }), TRANSCRIPT);
-    expect(questions).toMatchObject([{ kind: "caution", title: "Allergy check needed: Advent, Brandnova" }]);
+    expect(questions).toMatchObject([{ kind: "caution", title: "Allergy check needed: Zyntrofex, Brandnova" }]);
   });
 
   it("stays quiet about unknown contents without a reported allergy", () => {
-    const unlisted = [medicine("a", "Advent", complete)];
+    const unlisted = [medicine("a", "Zyntrofex", complete)];
     expect(kinds(note({ medicines: unlisted }))).toEqual([]);
     expect(kinds(note({ allergies: [penicillin({ status: "denied" })], medicines: unlisted }))).toEqual([]);
     expect(kinds(note({ allergies: [penicillin({ person: "other" })], medicines: unlisted }))).toEqual([]);
@@ -220,12 +220,33 @@ describe("recorded visits", () => {
   });
 
   it("confirms a clearly heard medicine that is not in our list", () => {
-    const spoken = "Losacar likh raha hoon";
+    const spoken = "Zyntrofex likh raha hoon";
     const unlisted = note({
-      medicines: [medicine("a", "Losacar", { ...complete, name: { value: "Losacar", quote: "Losacar" } })],
+      medicines: [medicine("a", "Zyntrofex", { ...complete, name: { value: "Zyntrofex", quote: "Zyntrofex" } })],
     });
     expect(reviewNote(unlisted, spoken, []).questions).toMatchObject([{ kind: "name", medicineId: "a" }]);
     expect(kinds(unlisted, spoken)).toEqual([]);
+  });
+
+  it("suggests listed medicines for a misheard name, and keeps the dose when one is chosen", () => {
+    const spoken = "Vicoril likh raha hoon";
+    const misheard = note({
+      medicines: [medicine("a", "Vicoril", { ...complete, name: { value: "Vicoril", quote: "Vicoril" } })],
+    });
+    const [question] = reviewNote(misheard, spoken, []).questions;
+    if (question.kind !== "name") throw new Error("Expected a name question");
+    expect(question.title).toContain("Vicoril");
+    expect(question.suggestions).toEqual(["Wikoryl"]);
+    const corrected = correctName(misheard, "a", question.suggestions[0]);
+    expect(corrected.medicines[0].frequency).toEqual(misheard.medicines[0].frequency);
+    expect(reviewNote(corrected, spoken, []).questions).toEqual([]);
+  });
+
+  it("suggests listed medicines for a misheard one that is being stopped", () => {
+    const stopped = note({
+      currentMedicines: [{ value: "Vicoril", quote: "Vicoril", identified: true, details: null, action: "stop" }],
+    });
+    expect(reviewNote(stopped, "Vicoril band kar dijiye", []).questions).toMatchObject([{ suggestions: ["Wikoryl"] }]);
   });
 
   it("confirms an unlisted medicine that is being stopped, until it is settled", () => {

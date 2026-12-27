@@ -2,6 +2,7 @@ import { allergyTargets, findDrug, isEverydayMedicine, listedDrugNames } from ".
 import { dosesPerDay, isSingleDose } from "../frequency";
 import { listFacts, type FactRef } from "../facts";
 import type { Evidence, Medicine, MedicineField, Note } from "../note-schema";
+import { similarDrugNames } from "../similar-drugs";
 import { containsPhrase, hasDevanagari, normalise, soundSkeleton } from "../text";
 import { droppedEndingProblem, evidenceProblem, frequencyProblem, nameProblem } from "./evidence";
 
@@ -20,10 +21,16 @@ interface QuestionBase {
 
 export type Question =
   | (QuestionBase & {
-      kind: "allergy" | "name" | "strength" | "duplicate";
+      kind: "allergy" | "strength" | "duplicate";
       medicineId: string;
     })
-  | (QuestionBase & { kind: "verify"; target: VerifyTarget; value: string })
+  | (QuestionBase & {
+      kind: "name";
+      medicineId: string;
+      /** Listed medicines that sound like this unknown one. */
+      suggestions: string[];
+    })
+  | (QuestionBase & { kind: "verify"; target: VerifyTarget; value: string; suggestions?: string[] })
   | (QuestionBase & { kind: "note" | "patient" | "followUp" })
   | (QuestionBase & {
       kind: "caution";
@@ -181,6 +188,7 @@ function nameQuestions(note: Note, transcript: string): Question[] {
         title: `Is the medicine name "${medicine.name.value}" right?`,
         detail: problem,
         quotes: quotesOf(medicine.name),
+        suggestions: similarDrugNames(medicine.name.value),
       },
     ];
   });
@@ -518,6 +526,7 @@ function heardMedicineQuestions(note: Note, transcript: string, unclearWords: st
         title: `Medicine heard: "${medicine.name.value}". Is that right?`,
         detail: problem,
         quotes: quotesOf(medicine.name),
+        suggestions: similarDrugNames(medicine.name.value),
       },
     ];
   });
@@ -538,6 +547,7 @@ function heardChangeQuestions(note: Note, transcript: string, unclearWords: stri
         title: `Medicine to ${item.action}: "${item.value}". Is that right?`,
         detail: problem,
         quotes: quotesOf(item),
+        suggestions: similarDrugNames(item.value),
       },
     ];
   });
