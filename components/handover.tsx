@@ -75,7 +75,7 @@ export function Handover({ note, date, patient }: HandoverProps) {
         </div>
         {sheet && sheet.untranslated.length > 0 && (
           <p className="rounded-md border border-amber-400 bg-amber-50 p-3 text-sm">
-            We have no checked Hindi sentence for some lines, so they stay in your own words. Read them before printing:{" "}
+            Some lines stay in your own words. Read them before printing:{" "}
             {sheet.untranslated.map((line) => `“${line}”`).join(", ")}
           </p>
         )}

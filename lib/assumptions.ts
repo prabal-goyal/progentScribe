@@ -19,21 +19,20 @@ export const ASSUMPTION_GROUPS: AssumptionGroup[] = [
     title: "What the scribe may do",
     items: [
       { title: "It never decides", text: "It may write, organise, ask and warn. It gives no suggested diagnosis, treatment or dose, and no \"safe\" label. It may suggest the spelling of a medicine name it didn't recognise, but the doctor chooses." },
-      { title: "A blank is better than a guess", text: "Anything not said is shown as not stated, and the app asks about missing medicine details before the patient leaves." },
+      { title: "A blank is better than a guess", text: "If allergies, the diagnosis, the examination or the next visit weren't mentioned, the app says so. It asks about missing medicine details before the patient leaves." },
       { title: "The doctor approves everything", text: "The doctor checks and approves every prescription. Nothing prints before that." },
-      { title: "It interrupts only when it matters", text: "It asks about medicines, doses, allergies, urgent orders, a possible wrong patient, and patients who need extra care (children, pregnancy, breastfeeding, kidney disease). If nobody mentioned the next visit, it asks that last, with a skip button. Smaller doubts are marked on the prescription." },
+      { title: "It interrupts only when it matters", text: "It asks about medicines, doses, reported allergies, urgent orders, a possible wrong patient, and patients who need extra care (children, pregnancy, breastfeeding, kidney disease). If nobody mentioned the next visit, it asks that last, with a skip button. If nobody asked about allergies, the prescription says \"Not asked\". Smaller doubts are marked on the prescription." },
     ],
   },
   {
     title: "Limits",
     items: [
-      { title: "The medicine list isn't complete", text: "Allergy, duplicate and strength checks use a list of about 790 common names and brands. Some combinations couldn't be fully confirmed, and no pharmacist has reviewed the list yet. If an allergy was reported and a medicine isn't in the list, the app asks the doctor to check it." },
+      { title: "The medicine list isn't complete", text: "Allergy, duplicate and strength checks use a list of about 790 common names and brands. A strength is checked only if the list has strengths for that medicine. Some combinations couldn't be fully confirmed, and no pharmacist has reviewed the list yet. If an allergy was reported and a medicine isn't in the list, the app asks the doctor to check it." },
       { title: "Medicine names can be misheard", text: "If a recorded name isn't in the list, the app asks the doctor and shows similar-sounding names when it finds any. It never changes a name by itself." },
       { title: "What it doesn't check", text: "Interactions between medicines, or doses for children, pregnancy or kidney disease." },
       { title: "Print and copy, not integration", text: "Hospitals use different software, so the output is a printed page or copied text." },
       { title: "Made-up conversations only", text: "The app doesn't store recordings or notes, but OpenAI processes the audio and text. Real use would need a privacy, legal and clinical review." },
-      { title: "Not tested in a real clinic", text: "I tested it with made-up conversations, not with real doctors or patients." },
-      { title: "What I'd do next", text: "Test with doctors in a real OPD, with patient consent. Measure how often medicine names and doses are wrong. Replace the medicine list with a licensed one reviewed by a pharmacist." },
+      { title: "What I'd do next", text: "Replace the medicine list with a licensed one, reviewed by a pharmacist." },
     ],
   },
 ];
